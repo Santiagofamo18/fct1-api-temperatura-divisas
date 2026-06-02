@@ -1,87 +1,74 @@
-# Guía Paso a Paso: Práctica 1 - Nivel B (Consolidación de Divisas)
+# Guía del Nivel B: Consolidación de divisas
 
-Este documento detalla la implementación del **Nivel B** de la Práctica 1. El objetivo es recopilar tipos de cambio de divisas de forma simultánea desde tres APIs públicas diferentes, normalizar los datos a una base común (Euro - EUR), calcular la media de cotización diaria para cada divisa, y almacenar el histórico consolidado en una base de datos **PostgreSQL**.
+Este documento detalla la implementación del Nivel B de la primera práctica. El objetivo es recopilar tipos de cambio de divisas desde tres APIs externas independientes, convertir los valores a la moneda común Euro (EUR), calcular la media de cotización diaria y almacenar el histórico en una base de datos PostgreSQL.
 
 ---
 
-## 1. Origen de las APIs de Divisas
+## 1. APIs financieras utilizadas
 
-Para asegurar la redundancia y permitir la consolidación, el sistema consulta tres fuentes financieras externas:
+El sistema realiza consultas paralelas a tres fuentes de datos externas para garantizar la redundancia de la información:
 
 1.  **Frankfurter API**:
-    *   **Endpoint:** `https://api.frankfurter.dev/v2/rates?base=EUR`
-    *   **Descripción:** Servicio libre y abierto que rastrea los tipos de cambio de referencia publicados por el Banco Central Europeo (BCE).
-    *   **Base nativa:** Euro (`EUR`).
+    *   `https://api.frankfurter.dev/v2/rates?base=EUR`
+    *   Servicio libre con cotizaciones publicadas por el Banco Central Europeo (BCE). Moneda base: Euro (`EUR`).
 2.  **AwesomeAPI**:
-    *   **Endpoint:** `https://economia.awesomeapi.com.br/json/all`
-    *   **Descripción:** API brasileña que proporciona cotizaciones en tiempo real para múltiples monedas globales.
-    *   **Base nativa:** Real Brasileño (`BRL`).
-3.  **NBP API (National Bank of Poland)**:
-    *   **Endpoint:** `http://api.nbp.pl/api/exchangerates/tables/a/?format=json`
-    *   **Descripción:** Servicio del Banco Nacional de Polonia que publica diariamente la tabla A de tipos de cambio oficiales.
-    *   **Base nativa:** Zloty Polaco (`PLN`).
+    *   `https://economia.awesomeapi.com.br/json/all`
+    *   Proporciona cotizaciones globales de divisas. Moneda base: Real Brasileño (`BRL`).
+3.  **NBP API (Banco Nacional de Polonia)**:
+    *   `http://api.nbp.pl/api/exchangerates/tables/a/?format=json`
+    *   Servicio oficial de cambio de divisas de Polonia. Moneda base: Zloty Polaco (`PLN`).
 
 ---
 
-## 2. Estructura y Conexiones del Flujo en Node-RED
+## 2. Diagrama del flujo en Node-RED
 
-El flujo está ubicado en la pestaña **Flow 2** y está diseñado para ejecutar las peticiones HTTP de forma paralela antes de consolidar la información.
+Las peticiones HTTP se ejecutan de forma paralela en la pestaña Flow 2 antes de la consolidación de datos.
 
 ```mermaid
 graph TD
-    Cron[Cronplus: Trigger 12:00] --> HTTP_Frank[HTTP Request: Frankfurter]
+    Cron[Cronplus: Ejecución a las 12:00] --> HTTP_Frank[HTTP Request: Frankfurter]
     Cron --> HTTP_Awesome[HTTP Request: AwesomeAPI]
     Cron --> HTTP_NBP[HTTP Request: NBP API]
 
-    HTTP_Frank --> Norm_Frank[Function: Normalizar Frankfurter]
-    HTTP_Awesome --> Norm_Awesome[Function: Normalizar AwesomeAPI]
-    HTTP_NBP --> Norm_NBP[Function: Normalizar NBP]
+    HTTP_Frank --> Norm_Frank[Función: Normalizar Frankfurter]
+    HTTP_Awesome --> Norm_Awesome[Función: Normalizar AwesomeAPI]
+    HTTP_NBP --> Norm_NBP[Función: Normalizar NBP]
 
-    Norm_Frank --> Join[Join: Esperar 3 Mensajes]
+    Norm_Frank --> Join[Join: Agrupar 3 mensajes]
     Norm_Awesome --> Join
     Norm_NBP --> Join
 
-    Join --> Media[Function: Calcular media]
-    Media --> Prep[Function: preparar query]
-    Prep --> DB[PostgreSQL Insert]
+    Join --> Media[Función: Calcular media]
+    Media --> Prep[Función: Preparar query]
+    Prep --> DB[PostgreSQL: Inserción de datos]
 ```
 
 ---
 
-## 3. Configuración de los Nodos e Instrucciones JavaScript
+## 3. Configuración detallada de nodos e instrucciones JavaScript
 
-### Paso 1: Nodo Cronplus (`cronplus`)
-*   **ID:** `b3c46703ac68d1ee`
-*   **Propósito:** Planificador horaria avanzado que inicia la consulta de divisas.
-*   **Configuración:** Expresión Cron `0 0 12 * * *` (se ejecuta diariamente a las 12:00:00 del mediodía). Inicia las tres consultas HTTP en paralelo.
+### Paso 1: Nodo cronplus (`cronplus`)
+Planificador de tareas configurado con la expresión cron `0 0 12 * * *`. Lanza las tres llamadas HTTP de forma paralela a las 12:00:00 del mediodía.
 
 ---
 
-### Paso 2: Nodos de Petición HTTP e Ingesta de Datos
-
-#### A. Frankfurter API
-*   **ID:** `ddefa646ee35d443` | **Método:** `GET` | **Retorno:** Objeto JSON (`obj`)
-
-#### B. AwesomeAPI
-*   **ID:** `682e74649b046e1d` | **Método:** `GET` | **Retorno:** Texto plano (`txt`) *(Se parsea manualmente en la función)*
-
-#### C. NBP API
-*   **ID:** `9744d474e98d2f8a` | **Método:** `GET` | **Retorno:** Texto plano (`txt`) *(Se parsea manualmente en la función)*
+### Paso 2: Nodos de petición HTTP
+Tres nodos estándar `http request` con el método `GET`. La API de Frankfurter devuelve un objeto JSON directamente, mientras que las otras dos devuelven texto plano que se procesa en el siguiente paso.
 
 ---
 
-### Paso 3: Normalización de Datos a Base EUR (Nodos Function)
+### Paso 3: Funciones de normalización a base Euro (EUR)
 
-Cada API devuelve los tipos de cambio en una moneda base y estructura distintas. Es necesario transformar todas las respuestas a una estructura homogénea: un array de objetos con formato `{ fecha_api, codigo, valor }`.
+Cada API devuelve los datos estructurados bajo un formato diferente. Se transforma la salida de cada consulta a un array de objetos estandarizados con la estructura `{ fecha_api, codigo, valor }`.
 
-#### A. Función "Normalizar Frankfurter" (`8ced32369867c26f`)
-La API de Frankfurter es procesada asumiendo un formato de array de tipos de cambio. Añade el Euro como referencia estática `1.0`.
+#### A. Normalizar Frankfurter
+Mapea la respuesta asumiendo que los datos ya están en base Euro, y añade esta divisa como registro de referencia con valor `1.0`:
 ```javascript
 let data = msg.payload;
 if (typeof data === "string") {
     try { data = JSON.parse(data); } catch (e) { node.error(e.message); return null; }
 }
-if (!Array.isArray(data) || data.length === 0) { node.error("Respuesta Frankfurter vacía o inválida"); return null; }
+if (!Array.isArray(data) || data.length === 0) { node.error("Respuesta Frankfurter vacía"); return null; }
 
 const resultado = data.map(item => ({
     fecha_api: item.date,
@@ -89,13 +76,12 @@ const resultado = data.map(item => ({
     valor: parseFloat(item.rate)
 }));
 
-// Añadir la propia divisa base (EUR) con valor 1.0
 const fechas = [...new Set(data.map(item => item.date))];
 fechas.forEach(f => {
     resultado.push({
         fecha_api: f,
         codigo: "EUR",
-        valor: 1.000000
+        valor: 1.0
     });
 });
 
@@ -103,9 +89,8 @@ msg.payload = resultado;
 return msg;
 ```
 
-#### B. Función "Normalizar AWESOMEAPI" (`f1cf944ef5bc9cf4`)
-AwesomeAPI devuelve tipos de cambio con base en el Real Brasileño (`BRL`). Para cambiar la base a `EUR`, se realiza una regla de tres utilizando la cotización del Euro en BRL (`brlPorEur`):
-$$\text{Valor en base EUR} = \frac{\text{BRL por EUR}}{\text{BRL por Divisa}}$$
+#### B. Normalizar AwesomeAPI
+AwesomeAPI devuelve las cotizaciones en base al Real Brasileño (`BRL`). Para convertir el valor a base Euro (`EUR`), se divide la cotización del Euro en BRL entre la cotización de la otra divisa en BRL:
 ```javascript
 let data = msg.payload;
 if (typeof data === "string") {
@@ -114,12 +99,12 @@ if (typeof data === "string") {
 if (!data || typeof data !== "object") { msg.payload = []; return msg; }
 
 const eurEntry = data["EUR"];
-if (!eurEntry) { node.error("No se encontró EUR en la respuesta de AwesomeAPI"); return null; }
+if (!eurEntry) { node.error("EUR no encontrado en la respuesta"); return null; }
 const brlPorEur = parseFloat(eurEntry.bid);
 const fechaApi = eurEntry.create_date ? eurEntry.create_date.split(" ")[0] : null;
 
 msg.payload = Object.entries(data)
-    .filter(([key]) => key !== "USDT") // Ignora USDT
+    .filter(([key]) => key !== "USDT")
     .map(([key, item]) => {
         const brlPorMoneda = parseFloat(item.bid);
         const valorEnBaseEur = brlPorMoneda !== 0 ? parseFloat((brlPorEur / brlPorMoneda).toFixed(6)) : 0;
@@ -133,11 +118,10 @@ msg.payload = Object.entries(data)
 return msg;
 ```
 
-#### C. Función "Normalizar NPB" (`6fbdbfbbe2831cd1`)
-El Banco Nacional de Polonia devuelve los datos en base Zloty (`PLN`). Para normalizarlo, el código realiza el cálculo:
-$$\text{Valor} = \frac{\text{PLN por Divisa}}{\text{PLN por EUR}}$$
+#### C. Normalizar NBP
+El banco polaco publica las cotizaciones en base Zloty (`PLN`). Para cambiar la base a euros, se divide el valor de la divisa en PLN entre el valor del Euro en PLN.
 > [!NOTE]
-> *Nota de Análisis de Flujo:* Esta división genera el valor en **EUR por unidad de Divisa** (ej. cuántos Euros vale un Dólar, resultando en `~0.93`). Las normalizaciones de Frankfurter y AwesomeAPI generan el recíproco (**Divisas por cada 1 EUR**, ej. cuántos Dólares vale un Euro, resultando en `~1.09`). Esta diferencia debe tenerse en cuenta en el consumo del frontend.
+> Esta operación calcula el recíproco respecto a las funciones de Frankfurter y AwesomeAPI. Estos dos servicios devuelven unidades de divisa extranjera por cada Euro, mientras que el cálculo de NBP genera el valor de la divisa expresado en Euros por unidad.
 
 ```javascript
 let data = msg.payload;
@@ -149,10 +133,10 @@ if (!Array.isArray(data) || data.length === 0) { node.error("Respuesta NBP invá
 const tabla = data[0];
 const fecha = tabla.effectiveDate;
 const rates = tabla.rates;
-if (!Array.isArray(rates)) { node.error("No se encontró rates en NBP"); return null; }
+if (!Array.isArray(rates)) { node.error("Rates no encontrado"); return null; }
 
 const euroData = rates.find(r => r.code === "EUR");
-if (!euroData) { node.error("No se encontró EUR en NBP"); return null; }
+if (!euroData) { node.error("Euro no encontrado"); return null; }
 const valorEuroEnPLN = parseFloat(euroData.mid);
 
 msg.payload = rates.map(item => ({
@@ -165,14 +149,13 @@ return msg;
 
 ---
 
-### Paso 4: Sincronización y Consolidación
+### Paso 4: Sincronización y consolidación de medias
 
-#### Nodo Join (`cea91b6c43da1d98`)
-*   **Propósito:** Reunir los arrays de datos normalizados de las tres fuentes independientes.
-*   **Configuración:** Modo `custom`. Agrupa los payloads de entrada en un `array`. Espera exactamente **3 mensajes** (`count: 3`) antes de emitir, o un tiempo límite de **5 segundos** (`timeout: 5`).
+#### Nodo Join
+Agrupa los mensajes de normalización recibidos desde los tres nodos previos en un único array. Está configurado para esperar exactamente **3 mensajes** o ejecutar un tiempo límite de **5 segundos**.
 
-#### Función "Calcular media" (`60896ca08ab90c74`)
-Acepta el array combinado de lecturas de las 3 APIs, filtra por la fecha actual del sistema, y calcula la media aritmética para cada divisa disponible.
+#### Función "Calcular media"
+Combina los arrays y filtra los registros por la fecha del sistema actual. Después, calcula la media aritmética para cada código de divisa:
 ```javascript
 const todasLasLecturas = msg.payload.flat();
 const d = new Date();
@@ -180,11 +163,10 @@ const hoy = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(
 const lecturasFiltradas = todasLasLecturas.filter(l => l.fecha_api === hoy);
 
 if (lecturasFiltradas.length === 0) {
-    node.warn("Ninguna API ha proporcionado datos para la fecha de hoy: " + hoy);
+    node.warn("Sin lecturas de divisas para hoy: " + hoy);
     return null;
 }
 
-// Agrupamiento por código de moneda
 const agrupadoPorMoneda = {};
 lecturasFiltradas.forEach(lectura => {
     const cod = lectura.codigo;
@@ -194,7 +176,6 @@ lecturasFiltradas.forEach(lectura => {
     agrupadoPorMoneda[cod].valores.push(lectura.valor);
 });
 
-// Cálculo de la media
 const resultadoFinal = [];
 Object.keys(agrupadoPorMoneda).forEach(cod => {
     const info = agrupadoPorMoneda[cod];
@@ -214,59 +195,49 @@ msg.payload = resultadoFinal;
 return msg;
 ```
 
-#### Función "preparar query" (`717664020bebb4e6`)
-Convierte el array de divisas procesadas a un string JSON para ser enviado en bloque como un único parámetro de consulta a la base de datos PostgreSQL, minimizando la latencia de red.
+#### Función "preparar query"
+Serializa el array resultante a un string en formato JSON. Esta cadena se utiliza como parámetro único en el nodo de base de datos para realizar la escritura masiva de datos:
 ```javascript
 const monedasProcesadas = msg.payload;
 if (!monedasProcesadas || monedasProcesadas.length === 0) {
-    node.warn("No hay datos de divisas para procesar.");
+    node.warn("No hay datos para procesar");
     return null;
 }
-const jsonString = JSON.stringify(monedasProcesadas);
-msg.params = [jsonString];
+msg.params = [JSON.stringify(monedasProcesadas)];
 return msg;
 ```
 
 ---
 
-### Paso 5: Almacenamiento en Base de Datos
-
-#### Nodo PostgreSQL (`c5c8f1182c2cce7d`)
-*   **Propósito:** Insertar en bloque (*bulk insert*) utilizando el parser JSON nativo de PostgreSQL.
-*   **Sentencia SQL (Query):**
-    ```sql
-    INSERT INTO divisas (fecha, codigo, media, num_apis)
-    SELECT fecha_api::DATE, codigo, media, num_apis
-    FROM json_to_recordset($1::json) AS x(
-        fecha_api TEXT, 
-        codigo VARCHAR(10), 
-        media NUMERIC(20,6), 
-        num_apis SMALLINT
-    )
-    ON CONFLICT (fecha, codigo) 
-    DO UPDATE SET 
-        media = EXCLUDED.media,
-        num_apis = EXCLUDED.num_apis;
-    ```
-    *   `json_to_recordset($1::json)`: Desestructura la cadena JSON de parámetros en una tabla virtual SQL.
-    *   `ON CONFLICT (fecha, codigo)`: Cláusula de **UPSERT**. Si ya existe un registro guardado para esa fecha y divisa específica, actualiza la media y el número de APIs sin duplicar la fila.
+### Paso 5: Almacenamiento en la base de datos
+El nodo de PostgreSQL lee la cadena JSON recibida y realiza una inserción masiva a través de la función nativa `json_to_recordset`. Si la fecha y el código de divisa ya existen, actualiza los valores de media y el número de APIs consultadas mediante un bloque `DO UPDATE`:
+```sql
+INSERT INTO divisas (fecha, codigo, media, num_apis)
+SELECT fecha_api::DATE, codigo, media, num_apis
+FROM json_to_recordset($1::json) AS x(
+    fecha_api TEXT, 
+    codigo VARCHAR(10), 
+    media NUMERIC(20,6), 
+    num_apis SMALLINT
+)
+ON CONFLICT (fecha, codigo) 
+DO UPDATE SET 
+    media = EXCLUDED.media,
+    num_apis = EXCLUDED.num_apis;
+```
 
 ---
 
-## 4. Estructura de la Tabla en la Base de Datos
+## 4. Estructura de la tabla divisas
 
-La tabla `divisas` almacena el histórico diario consolidado:
-
-| Campo | Tipo de Datos | Descripción | Restricciones |
+| Campo | Tipo de datos | Descripción | Restricciones |
 | :--- | :--- | :--- | :--- |
-| `id` | `SERIAL` | Identificador único secuencial | `PRIMARY KEY` |
-| `fecha` | `DATE` | Fecha de la cotización consolidada | `UNIQUE` (junto con codigo) |
-| `codigo` | `VARCHAR(10)` | Código ISO 4217 de la moneda (USD, GBP, etc.) | `UNIQUE` (junto con fecha) |
-| `media` | `NUMERIC(20,6)` | Valor medio calculado entre las APIs | - |
-| `num_apis` | `SMALLINT` | Número de APIs que aportaron datos válidos (1 a 3) | - |
+| `id` | `SERIAL` | Identificador único autoincremental | `PRIMARY KEY` |
+| `fecha` | `DATE` | Fecha de registro del tipo de cambio | Clave compuesta única |
+| `codigo` | `VARCHAR(10)` | Código ISO 4217 de la divisa | Clave compuesta única |
+| `media` | `NUMERIC(20,6)` | Valor medio calculado de cotización | - |
+| `num_apis` | `SMALLINT` | Cantidad de APIs con datos válidos | - |
 
 > [!IMPORTANT]
-> Para garantizar el funcionamiento correcto de la cláusula `ON CONFLICT (fecha, codigo)`, la tabla debe contar con una clave única compuesta:
-> ```sql
-> ALTER TABLE divisas ADD CONSTRAINT unique_fecha_codigo UNIQUE (fecha, codigo);
-> ```
+> La tabla debe contar con una clave única compuesta para el correcto funcionamiento de la instrucción `ON CONFLICT`:
+> `ALTER TABLE divisas ADD CONSTRAINT unique_fecha_codigo UNIQUE (fecha, codigo);`

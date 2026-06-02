@@ -1,12 +1,12 @@
-# Guía Paso a Paso: Práctica 2 - Nivel A (Visualización del Clima)
+# Guía del Nivel A: Visualización del clima en frontend
 
-Este documento detalla la implementación del **Nivel A** de la Práctica 2. El objetivo consiste en exponer una API HTTP en Node-RED que lea datos meteorológicos de la base de datos PostgreSQL y desarrollar una interfaz web estática (HTML, CSS y JavaScript nativo) para visualizar la temperatura en tiempo real sin recargar la página.
+Este documento detalla la implementación del Nivel A de la segunda práctica. El objetivo es configurar una API en Node-RED para leer los datos climatológicos almacenados en PostgreSQL, y desarrollar una interfaz web estática con HTML, CSS y JavaScript nativo para actualizar la tabla del navegador de manera asíncrona.
 
 ---
 
-## 1. Configuración del Endpoint API en Node-RED
+## 1. Configuración de la API en Node-RED
 
-Antes de crear la interfaz web, es necesario que Node-RED actúe como backend exponiendo un servicio RESTful. Esto se implementa en la pestaña **APIs** del flujo:
+Node-RED actúa como servidor de datos y expone un endpoint REST de consulta:
 
 ```mermaid
 graph LR
@@ -14,42 +14,27 @@ graph LR
     DB --> Out[HTTP Response: JSON + CORS]
 ```
 
-### 1. Nodo HTTP Input (`GET /api/clima`)
-*   **ID:** `api_http_in`
-*   **Método:** `GET`
-*   **URL:** `/api/clima`
-*   **Propósito:** Escuchar peticiones entrantes en la dirección `http://localhost:1880/api/clima`.
-
-### 2. Nodo PostgreSQL (`PostgreSQL Read`)
-*   **ID:** `api_postgres`
-*   **Sentencia SQL (Query):**
+1.  **Nodo HTTP Input (`GET /api/clima`)**: Escucha peticiones externas en la URL `http://localhost:1880/api/clima`.
+2.  **Nodo PostgreSQL (`PostgreSQL Read`)**: Ejecuta la consulta SQL para obtener las 20 lecturas más recientes de la base de datos:
     ```sql
     SELECT id, temperatura, fecha_hora, localizacion 
     FROM clima 
     ORDER BY fecha_hora DESC 
     LIMIT 20;
     ```
-    *   **Propósito:** Recupera las últimas 20 lecturas meteorológicas almacenadas en la base de datos, ordenadas cronológicamente de la más reciente a la más antigua.
-
-### 3. Nodo HTTP Response (`Send JSON Data`)
-*   **ID:** `api_http_response`
-*   **Código de estado:** `200`
-*   **Cabeceras configuradas (Headers):**
-    *   `content-type`: `application/json` (Indica al navegador que los datos se devuelven en formato JSON).
-    *   `Access-Control-Allow-Origin`: `*` (Cabecera de **CORS** crucial para permitir que la interfaz web consulte la API desde otro puerto o dominio local).
+3.  **Nodo HTTP Response (`Send JSON Data`)**: Devuelve las filas obtenidas en formato JSON. Se deben configurar las siguientes cabeceras en el nodo:
+    *   `content-type`: `application/json`
+    *   `Access-Control-Allow-Origin`: `*` (permite que la página web local consuma el endpoint evitando el bloqueo de seguridad CORS del navegador).
 
 ---
 
-## 2. Desarrollo del Frontend Climatológico
+## 2. Desarrollo de la interfaz de usuario
 
-La aplicación se ubica en el directorio `temperatura/` y consta de dos archivos:
-*   [index.html](file:///C:/Users/sfalquet/Documents/PracticasFP-vue/manual/temperatura/index.html) (Estructura y lógica JS)
-*   [style.css](file:///C:/Users/sfalquet/Documents/PracticasFP-vue/manual/temperatura/style.css) (Estilos visuales)
+El código fuente de la aplicación se ubica en el directorio [temperatura/](file:///C:/Users/sfalquet/Documents/PracticasFP-vue/manual/temperatura/).
 
-### A. Estructura HTML (`index.html`)
+### Estructura HTML (`index.html`)
 
-El HTML define un contenedor de datos estructurado en forma de tabla.
-
+Define una tabla para estructurar y presentar los registros del clima en pantalla.
 ```html
 <!DOCTYPE html>
 <html lang="es">
@@ -57,7 +42,6 @@ El HTML define un contenedor de datos estructurado en forma de tabla.
     <meta charset="UTF-8">
     <title>Visor de Clima</title>
     <link rel="stylesheet" href="style.css">
-    <!-- Enlace de navegación entre prácticas -->
     <a href="../divisas/index.html">Conversor de divisas</a>
 </head>
 <body>
@@ -72,7 +56,6 @@ El HTML define un contenedor de datos estructurado en forma de tabla.
             </tr>
         </thead>
         <tbody>
-            <!-- El contenido inicial se sobreescribe dinámicamente por JS -->
             <tr>
                 <td colspan="3">Esperando datos de Node-RED...</td>
             </tr>
@@ -81,33 +64,26 @@ El HTML define un contenedor de datos estructurado en forma de tabla.
 ...
 ```
 
----
+### Lógica JavaScript (`index.html`)
 
-### B. Lógica en JavaScript (`index.html`)
-
-El JavaScript se encarga de realizar la consulta asíncrona de datos en segundo plano, formatearlos y pintar la interfaz.
-
+Realiza peticiones asíncronas HTTP al backend cada 15 segundos y modifica el contenido de la tabla de forma dinámica.
 ```javascript
-// Endpoint del API expuesto por Node-RED
 const URL_API = 'http://localhost:1880/api/clima';
 
 function obtenerClima() {
     fetch(URL_API)
-        .then(res => res.json()) // Parseo de la respuesta HTTP a JSON
+        .then(res => res.json())
         .then(registros => {
             const tbody = document.querySelector('#tabla-clima tbody');
-            tbody.innerHTML = ''; // Vaciar la tabla
+            tbody.innerHTML = ''; 
 
-            // Obtiene la lectura
+            // Carga de la lectura más antigua de las 20 devueltas
             const ultimoDato = registros[registros.length - 1];
 
             if (ultimoDato) {
                 const tr = document.createElement('tr');
-                
-                // Conversión de la fecha ISO de base de datos a formato de fecha local
                 const fechaLocal = new Date(ultimoDato.fecha_hora).toLocaleDateString();
 
-                // Construcción de la fila de la tabla
                 tr.innerHTML = `
                     <td>${ultimoDato.localizacion}</td>
                     <td>${ultimoDato.temperatura} °C</td>
@@ -120,42 +96,30 @@ function obtenerClima() {
         });
 }
 
-// Primera carga al abrir el sitio web
 obtenerClima();
-
-// Actualización en tiempo real cada 15 segundos sin recargar la página
 setInterval(obtenerClima, 15000);
 ```
-
 > [!WARNING]
-> *Observación de Diseño:* Dado que el backend Node-RED devuelve las 20 últimas lecturas ordenadas descendentemente (`ORDER BY fecha_hora DESC`), la lectura más reciente se ubica en la posición `registros[0]`. La asignación `registros[registros.length - 1]` selecciona el último elemento, que en realidad equivale al registro **más antiguo de los 20 devueltos**. Para visualizar la última lectura de forma estricta, la línea debería modificarse a:
-> `const ultimoDato = registros[0];`
+> La base de datos devuelve los registros ordenados por fecha descendente. La posición `registros[0]` representa el dato meteorológico más reciente del histórico, mientras que `registros[registros.length - 1]` selecciona el más antiguo de los 20 devueltos por la consulta. Se debe utilizar el índice `0` para visualizar la última temperatura guardada en el sistema.
 
----
-
-### C. Diseño de Estilos (`style.css`)
-
-El archivo CSS aplica estilos sencillos y limpios para centrar los elementos en pantalla y dotar de legibilidad a la tabla:
-
+### Estilos CSS (`style.css`)
+Aplica reglas de estilo básicas para centrar la visualización y definir los bordes de la tabla:
 ```css
 body {
     display: flex;
     flex-direction: column;
-    align-items: center; /* Centrado horizontal */
+    align-items: center;
     font-family: sans-serif;
     margin-top: 50px;
 }
 
-table,
-th,
-td {
-    border: 1px solid black; /* Bordes sólidos */
-    border-collapse: collapse; /* Elimina la doble separación de bordes */
+table, th, td {
+    border: 1px solid black;
+    border-collapse: collapse;
 }
 
-th,
-td {
-    padding: 10px; /* Separación interna del texto en celdas */
+th, td {
+    padding: 10px;
     text-align: left;
 }
 ```

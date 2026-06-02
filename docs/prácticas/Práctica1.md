@@ -1,103 +1,44 @@
-# INTEGRACIÓN DE DATOS, APIS Y AUTOMATIZACIÓN
+# Integración de datos, APIs y automatización (Parte 1)
 
-## 1. INTEGRACIÓN DE DATOS, APIS Y AUTOMATIZACIÓN
+Este documento contiene la descripción y especificaciones de la primera parte del proyecto. El objetivo de las prácticas es comprender los flujos de integración de datos, el consumo de servicios de APIs externas y la automatización de tareas en segundo plano. Los alumnos resolverán los requisitos técnicos planteados de forma autónoma.
 
-### Introducción general
-Este proyecto de prácticas está diseñado para acercar al alumnado a problemas reales relacionados con la integración de datos, el consumo de APIs externas y la automatización de procesos.
+---
 
-En entornos actuales de desarrollo, gran parte de los sistemas no trabajan únicamente con datos internos, sino que dependen de información procedente de servicios externos. Estos datos deben ser consultados, procesados, almacenados y, en muchos casos, transformados para poder ser utilizados correctamente dentro de un sistema.
+## 1. Objetivos de aprendizaje
 
-El objetivo de estas prácticas no es únicamente aprender herramientas concretas, sino entender cómo se diseña un flujo completo de datos desde su origen hasta su almacenamiento y posterior uso.
+El desarrollo de las prácticas aborda los siguientes conceptos tecnológicos:
 
-### Contexto y motivación del proyecto
-En sistemas reales es habitual encontrarse con situaciones como:
-* Necesidad de consultar datos externos de forma periódica (por ejemplo, datos meteorológicos u otros servicios en tiempo real).
-* Integración de múltiples fuentes de información que pueden no ser completamente consistentes entre sí.
-* Tratamiento de datos en diferentes formatos, estructuras o niveles de fiabilidad.
-* Normalización y almacenamiento de información para su uso posterior en análisis o procesos internos.
+*   Consulta y consumo de APIs HTTP externas.
+*   Automatización de tareas en base a flujos de trabajo.
+*   Despliegue y ejecución de servicios en contenedores Docker.
+*   Persistencia de datos a través de motores de bases de datos relacionales.
+*   Tratamiento y normalización de información heterogénea.
 
-El reto principal en estos sistemas no es únicamente obtener datos, sino garantizar que son coherentes, útiles y almacenados de forma estructurada.
+---
 
-### Objetivo formativo
-A través de estas prácticas, el alumnado trabajará conceptos como:
-* Consumo de APIs externas.
-* Automatización de procesos mediante flujos.
-* Uso de entornos contenerizados con Docker.
-* Almacenamiento de datos en bases de datos.
-* Tratamiento básico de información procedente de múltiples fuentes.
-* Diseño de soluciones funcionales a partir de requisitos generales.
+## 2. Nivel A: Ingesta periódica de datos meteorológicos
 
-Se fomentará especialmente la capacidad de investigación autónoma y la toma de decisiones técnicas, ya que no se proporcionará una guía paso a paso, sino un conjunto de objetivos a cumplir.
+Consiste en desarrollar un proceso automatizado que consulte datos climatológicos de un servicio externo a intervalos regulares de tiempo.
 
-## 2. NIVEL A – INTEGRACIÓN Y AUTOMATIZACIÓN DE DATOS METEOROLÓGICOS
+*   **Infraestructura:** El entorno de ejecución se debe desplegar con Docker.
+*   **Orquestación:** Se permite el uso de Node-RED para estructurar los flujos.
+*   **Campos de almacenamiento mínimos:** Temperatura, fecha y hora del registro, localización.
 
-### Descripción
-En este nivel, el alumnado deberá desarrollar un sistema automatizado capaz de obtener datos meteorológicos de forma periódica desde una API pública.
+---
 
-El sistema deberá ejecutarse en un entorno Docker y utilizar una herramienta de automatización de flujos (como Node-RED o equivalente) para orquestar el proceso.
+## 3. Nivel B: Integración y consolidación de datos financieros
 
-Cada cierto intervalo de tiempo, el sistema deberá:
-* Consultar una API meteorológica.
-* Obtener la temperatura de una localización concreta.
-* Almacenar dicha información en una base de datos seleccionada por el alumno.
+Consiste en realizar consultas a diferentes APIs de cotizaciones de cambio de divisas de forma simultánea. Se debe implementar la lógica necesaria para unificar los datos bajo el Euro como base común.
 
-### Requisitos principales
-* Uso de Docker como entorno de ejecución.
-* Consumo de al menos una API externa de meteorología.
-* Almacenamiento de datos en base de datos (libre elección).
-* Registro mínimo de:
-    * Temperatura
-    * Fecha y hora
-    * Localización
-* Automatización del proceso de consulta periódica.
+*   **Cálculo de medias:** El sistema debe calcular el valor medio diario de las cotizaciones obtenidas antes de guardarlas en PostgreSQL.
+*   **Control de errores:** El proceso no debe detenerse si alguna API externa no devuelve datos válidos.
+*   **Histórico de datos:** Los registros consolidados se deben escribir en una base de datos PostgreSQL de forma diaria.
 
-### Objetivo del nivel A
-Introducir al alumnado en el ciclo completo de datos: obtención, procesamiento básico y almacenamiento.
+---
 
-## 3. NIVEL B – INTEGRACIÓN MULTI-API Y CONSOLIDACIÓN DE DATOS FINANCIEROS
+## 4. Dinámica de seguimiento y evaluación
 
-### Descripción
-Este nivel amplía el anterior incorporando mayor complejidad en el tratamiento de datos y en la integración de múltiples fuentes.
+Se realizarán reuniones semanales de seguimiento técnico para evaluar el progreso y orientar las dudas detectadas. Al finalizar la práctica, el alumno realizará una exposición oral del proyecto y justificará sus decisiones de diseño.
 
-El sistema deberá trabajar con varias APIs de conversión de divisas, obteniendo información de tipos de cambio entre diferentes monedas.
-
-El objetivo es construir un sistema capaz de consolidar información procedente de distintas fuentes, resolviendo posibles inconsistencias entre ellas.
-
-El sistema deberá:
-* Consultar múltiples APIs de conversión de moneda.
-* Obtener datos de diferentes divisas (cuantas más mejor).
-* Normalizar la información recibida.
-* Guardar los datos de forma estructurada en una base de datos.
-* Calcular un valor representativo o medio entre las distintas APIs para cada conversión.
-* Gestionar casos en los que alguna API no devuelva información de una moneda concreta, sin interrumpir el flujo general.
-
-### Requisitos principales
-* Uso de Docker.
-* Uso de al menos dos APIs distintas de conversión de divisas.
-* Almacenamiento histórico de los datos.
-* Procesamiento de datos procedentes de múltiples fuentes.
-* Implementación de lógica de consolidación o media de valores.
-
-### Requisitos opcionales
-* Comparación entre APIs y detección de desviaciones.
-* Ampliación del número de monedas soportadas.
-* Visualización de datos históricos.
-* Detección de valores anómalos.
-
-### Objetivo del nivel B
-Profundizar en la integración de múltiples fuentes de datos, introduciendo mayor complejidad en el tratamiento, validación y consolidación de la información.
-
-## 4. NOTA PARA TUTORES
-El objetivo de estas prácticas es que el alumnado desarrolle autonomía técnica y capacidad de resolución de problemas en un entorno cercano a un contexto profesional real.
-
-No se proporciona una guía paso a paso, ya que se espera que el alumnado investigue, tome decisiones técnicas y construya la solución de forma autónoma. Se valorará especialmente la funcionalidad del sistema, la estructura de la solución, la capacidad de investigación, la gestión de errores y el tratamiento de datos.
-
-### Seguimiento
-Para el seguimiento del proyecto se propone la siguiente dinámica:
-* Se podrá realizar una reunión inicial en la empresa, donde el alumnado conocerá el entorno de trabajo y se explicará el contexto de las prácticas, resolviendo dudas iniciales.
-* Durante el desarrollo, se realizarán reuniones semanales de seguimiento con cada equipo para revisar el progreso y orientar el trabajo si es necesario.
-* El equipo responsable estará disponible para resolver dudas técnicas o de enfoque durante todo el proceso.
-* Al finalizar las prácticas, se realizará una reunión final de presentación, donde cada equipo expondrá el proyecto realizado y las decisiones tomadas.
-
-### Registro del trabajo
-El alumnado deberá mantener un log de trabajo durante todo el desarrollo de las prácticas, donde se reflejen tareas realizadas, problemas encontrados, decisiones técnicas y avances relevantes. Este registro se entregará al finalizar el proyecto.
+### Registro de trabajo
+Se mantendrá un archivo de registro diario donde se describan las tareas realizadas, los problemas detectados y las soluciones de programación implementadas. Este documento se entregará al tutor al finalizar el proyecto.

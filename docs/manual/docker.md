@@ -1,40 +1,38 @@
-# Guía de Despliegue con Docker y Docker Compose
+# Guía de despliegue con Docker y Docker Compose
 
-Este documento detalla la infraestructura de contenedores del proyecto y los pasos necesarios para desplegar y configurar el entorno local que contiene tanto el motor de bases de datos (**PostgreSQL**) como el orquestador de flujos (**Node-RED**).
-
----
-
-## 1. Requisitos Previos
-
-Antes de comenzar, asegúrate de tener instalado:
-*   [Docker Desktop](https://www.docker.com/products/docker-desktop/) (o Docker Engine en Linux).
-*   **Docker Compose** (normalmente incluido con Docker Desktop).
+Este documento detalla la infraestructura de contenedores y los comandos requeridos para iniciar el entorno local del proyecto. Se despliegan de forma coordinada el motor de bases de datos PostgreSQL y el gestor de flujos Node-RED.
 
 ---
 
-## 2. Configuración de Variables de Entorno
+## 1. Requisitos previos
 
-El despliegue requiere de ciertas credenciales y claves de APIs externas. Estas se configuran a través del archivo `.env`.
+El sistema requiere el software Docker Desktop en Windows o macOS. Para entornos Linux, es necesario contar con Docker Engine. La herramienta Docker Compose se encuentra integrada en estas distribuciones.
 
-1.  Copia el archivo de plantilla `.env.example` y renómbralo a `.env`:
+---
+
+## 2. Configuración de variables de entorno
+
+Las claves de acceso y contraseñas de las APIs se leen desde un archivo de configuración local para evitar su exposición pública en repositorios.
+
+1.  Crear una copia de `.env.example` con el nombre `.env`:
     ```bash
     cp .env.example .env
     ```
-2.  Abre el archivo `.env` y rellena la variable `OPENWEATHER_API_KEY` con tu clave de API de OpenWeatherMap:
+2.  Editar el archivo `.env` y configurar la clave de OpenWeatherMap en la variable `OPENWEATHER_API_KEY`:
     ```env
     POSTGRES_HOST=postgres
     POSTGRES_PORT=5432
     POSTGRES_DB=postgres
     POSTGRES_USER=postgres
     POSTGRES_PASSWORD=1234
-    OPENWEATHER_API_KEY=tu_clave_de_api_aqui
+    OPENWEATHER_API_KEY=tu_clave_de_api_aquí
     ```
 
 ---
 
-## 3. Arquitectura del Compose (`compose.yaml`)
+## 3. Estructura de servicios en compose.yaml
 
-El archivo `compose.yaml` define un entorno aislado con dos servicios conectados bajo una red privada:
+El entorno crea una red privada aislada llamada `node-red-net` para comunicar ambos servicios de manera interna.
 
 ```mermaid
 graph TD
@@ -47,45 +45,45 @@ graph TD
     flow_local[(Volumen Local: ./flow)] ---> node-red
 ```
 
-### Detalle de Servicios:
+### Configuración detallada:
 1.  **`node-red`**:
-    *   **Puerto expuesto:** `1880:1880` (Consola de desarrollo y endpoints de APIs).
-    *   **Volumen `/data`:** Almacena la configuración interna de Node-RED.
-    *   **Volumen `/data/flow`:** Mapea el directorio local `./flow` para poder versionar y editar el archivo `flows.json` directamente desde tu IDE.
-    *   **Variables de entorno:** Configura el huso horario (`TZ=Europe/Madrid`) y pasa las credenciales de base de datos e inyecta la clave `OPENWEATHER_API_KEY`.
+    *   **Puerto de red:** `1880:1880`. Se utiliza para la interfaz de desarrollo y el consumo de endpoints de las APIs.
+    *   **Volumen `/data`:** Almacena los ficheros de configuración del servicio.
+    *   **Volumen local `./flow`:** Mapea el directorio local a `/data/flow`. Permite gestionar y editar el archivo `flows.json` directamente en el editor de código.
+    *   **Variables de entorno:** Configura el huso horario de Madrid y expone las credenciales de PostgreSQL junto con la clave de OpenWeather.
 2.  **`postgres`**:
-    *   **Puerto expuesto:** `5432:5432` (Para conectarse externamente a la base de datos con herramientas tipo DBeaver o pgAdmin).
-    *   **Volumen `/var/lib/postgresql`:** Mapea los ficheros binarios del motor SQL al volumen persistente `pgdata`.
+    *   **Puerto de red:** `5432:5432`. Habilita el acceso externo a la base de datos a través de gestores visuales como DBeaver o pgAdmin.
+    *   **Volumen persistente `pgdata`:** Guarda los datos generados por el gestor de bases de datos en `/var/lib/postgresql`.
 
 ---
 
-## 4. Comandos de Despliegue
+## 4. Comandos de control de contenedores
 
-### Levantar el entorno
-Para construir las imágenes personalizadas y levantar los servicios en segundo plano:
+### Iniciar los contenedores
+Construye las imágenes personalizadas e inicia los servicios en segundo plano:
 ```bash
 docker compose up -d --build
 ```
 
-### Comprobar el estado de los contenedores
+### Comprobar el estado del despliegue
 ```bash
 docker compose ps
 ```
 
 ### Ver logs en tiempo real
-Para monitorizar el arranque de Node-RED o errores de base de datos:
+Muestra las salidas del sistema y errores de los servicios:
 ```bash
 docker compose logs -f
 ```
 
 ### Detener los servicios
-Para apagar los contenedores sin borrar los datos guardados en los volúmenes:
+Detiene y apaga los contenedores activos. Los datos almacenados en las bases de datos no se eliminan:
 ```bash
 docker compose down
 ```
 
-### Destruir todo (Limpieza completa)
-Si deseas borrar las bases de datos locales y empezar desde cero (precaución: borra los datos guardados en los volúmenes):
+### Eliminación completa de recursos
+Detiene los servicios y destruye las bases de datos creadas en los volúmenes locales (precaución: esta operación no es reversible):
 ```bash
 docker compose down -v
 ```
