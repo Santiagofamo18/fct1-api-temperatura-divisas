@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Visor de Clima</title>
+    <link rel="stylesheet" href="style.css">
+    <a href="../divisas/index.html">Conversor de divisas</a>
+</head>
+
+<body>
+
+    <h1>Últimos Datos Meteorológicos</h1>
+
+    <table id="tabla-clima">
+        <thead>
+            <tr>
+                <th>Localización</th>
+                <th>Temperatura</th>
+                <th>Fecha</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td colspan="3">Esperando datos de Node-RED...</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <script>
+        const URL_API = 'http://localhost:1880/api/clima';
+
+        function obtenerClima() {
+            fetch(URL_API)
+                .then(res => res.json())
+                .then(registros => {
+                    const tbody = document.querySelector('#tabla-clima tbody');
+                    tbody.innerHTML = '';
+
+                    const ultimoDato = registros[registros.length - 1];
+
+                    if (ultimoDato) {
+                        const tr = document.createElement('tr');
+                        const fechaLocal = new Date(ultimoDato.fecha_hora).toLocaleDateString();
+
+                        tr.innerHTML = `
+                            <td>${ultimoDato.localizacion}</td>
+                            <td>${ultimoDato.temperatura} °C</td>
+                            <td>${fechaLocal}</td>
+                        `;
+                        tbody.appendChild(tr);
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="3">No hay datos en la BD.</td></tr>';
+                    }
+                });
+        }
+
+        obtenerClima();
+
+        setInterval(obtenerClima, 15000);
+    </script>
+</body>
+
+</html>

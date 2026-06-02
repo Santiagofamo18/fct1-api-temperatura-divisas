@@ -1,0 +1,44 @@
+version: "3.7"
+
+services:
+  node-red:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - TZ=Europe/Madrid
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=postgres
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=1234
+      - FLOWS=flow/flows.json
+      - OPENWEATHER_API_KEY=${OPENWEATHER_API_KEY}
+    ports:
+      - "1880:1880"
+    networks:
+      - node-red-net
+    volumes:
+      - node-red-data:/data
+      - ./flow:/data/flow
+
+  postgres:
+    image: postgres:latest
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=1234
+      - POSTGRES_DB=postgres
+    ports:
+      - "5432:5432" 
+    networks:
+      - node-red-net
+    volumes:
+      - pgdata:/var/lib/postgresql
+
+volumes:
+  node-red-data:
+  pgdata:
+
+networks:
+  node-red-net:

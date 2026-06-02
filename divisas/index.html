@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Conversor de Divisas</title>
+    <link rel="stylesheet" href="style.css">
+    <a href="../temperatura/index.html">Tarjeta meteorológica</a>
+</head>
+
+<body>
+
+    <h1>Conversor de Divisas</h1>
+
+    <div class="contenedor">
+        <div class="campo">
+            <label for="cantidad">Cantidad:</label>
+            <input type="number" id="cantidad" placeholder="Ej: 100" value="1">
+        </div>
+
+        <div class="campo">
+            <label for="moneda">Moneda de origen:</label>
+            <select id="moneda">
+                <option value="">Cargando monedas...</option>
+            </select>
+        </div>
+
+        <div class="campo">
+            <label for="fecha">Fecha de cotización:</label>
+            <input type="date" id="fecha">
+        </div>
+
+        <button id="btn-convertir">Convertir a EUR</button>
+
+        <div id="resultado"></div>
+    </div>
+
+    <script>
+        const URL_API = 'http://localhost:1880/api/divisas';
+        let registrosDivisas = [];
+
+        const nombresMonedas = {
+            AED: 'Dírham de los Emiratos Árabes Unidos',
+            AFN: 'Afgani',
+            ALL: 'Lek',
+            AMD: 'Dram',
+            ANG: 'Florín de las Antillas Neerlandesas',
+            VND: 'Dong',
+            VUV: 'Vatu',
+            WST: 'Tala',
+            XAG: 'Plata',
+            XAU: 'Oro',
+            AOA: 'Kwanza',
+            AWG: 'Florín de Aruba',
+            BBD: 'Dólar de Barbados',
+            BMD: 'Dólar de Bermudas',
+            BOB: 'Boliviano',
+            BSD: 'Dólar de las Bahamas',
+            BTN: 'Ngultrum',
+            BWP: 'Pula',
+            BZD: 'Dólar de Belice',
+            CDF: 'Franco Congoleño',
+            CVE: 'Escudo de Cabo Verde',
+            DOP: 'Peso Dominicano',
+            ERN: 'Nakfa',
+            FKP: 'Libra de las Islas Malvinas',
+            GIP: 'Libra de Gibraltar',
+            GMD: 'Dalasi',
+            GNF: 'Franco Guineano',
+            GTQ: 'Quetzal',
+            GYD: 'Dólar Guyanés',
+            HNL: 'Lempira',
+            HTG: 'Gourde',
+            JMD: 'Dólar Jamaiquino',
+            KMF: 'Franco Comorense',
+            KYD: 'Dólar de las Islas Caimán',
+            LSL: 'Loti',
+            MGA: 'Ariary',
+            MRO: 'Ouguiya',
+            MRU: 'Ouguiya',
+            MWK: 'Kwacha Malauí',
+            MZN: 'Metical',
+            NAD: 'Dólar Namibio',
+            PAB: 'Balboa',
+            PEN: 'Sol',
+            PYG: 'Guaraní',
+            SHP: 'Libra de Santa Elena',
+            SLE: 'Leone',
+            SOS: 'Chelín Somalí',
+            SRD: 'Dólar Surinamés',
+            SSP: 'Libra Sursudanesa',
+            STN: 'Dobra',
+            SVC: 'Colón Salvadoreño',
+            SZL: 'Lilangeni',
+            TTD: 'Dólar de Trinidad y Tobago',
+            XAF: 'Franco CFA de África Central',
+            XCD: 'Dólar del Caribe Oriental',
+            XCG: 'Florín Caribeño',
+            XOF: 'Franco CFA de África Occidental',
+            XPF: 'Franco CFP',
+            ZWG: 'Zimbabue Oro',
+            COP: 'Peso Colombiano',
+            LRD: 'Dólar Liberiano',
+            KPW: 'Won Norcoreano',
+            ARS: 'Peso Argentino',
+            AUD: 'Dólar Australiano',
+            AZN: 'Manat Azerbaiyano',
+            BAM: 'Marco Convertible',
+            BDT: 'Taka',
+            GEL: 'Lari',
+            GGP: 'Libra de Guernsey',
+            GHS: 'Cedi',
+            HKD: 'Dólar de Hong Kong',
+            HUF: 'Florín Húngaro',
+            IDR: 'Rupia Indonesia',
+            IMP: 'Libra de la Isla de Man',
+            INR: 'Rupia India',
+            IQD: 'Dinar Iraquí',
+            IRR: 'Rial Iraní',
+            ISK: 'Corona Islandesa',
+            JEP: 'Libra de Jersey',
+            JOD: 'Dinar Jordano',
+            KES: 'Chelín Keniano',
+            KGS: 'Som',
+            KHR: 'Riel',
+            KRW: 'Won Surcoreano',
+            KWD: 'Dinar Kuwaití',
+            KZT: 'Tenge',
+            LAK: 'Kip',
+            LBP: 'Libra Libanesa',
+            LKR: 'Rupia de Sri Lanka',
+            LYD: 'Dinar Libio',
+            MAD: 'Dírham Marroquí',
+            MDL: 'Leu Moldavo',
+            MKD: 'Denar',
+            MMK: 'Kiat',
+            MNT: 'Tugrik',
+            MOP: 'Pataca',
+            MUR: 'Rupia Mauriciana',
+            MVR: 'Rufiyaa',
+            MXN: 'Peso Mexicano',
+            MYR: 'Ringgit',
+            NGN: 'Naira',
+            NIO: 'Córdoba',
+            NOK: 'Corona Noruega',
+            NPR: 'Rupia Nepalesa',
+            NZD: 'Dólar Neozelandés',
+            OMR: 'Rial Omaní',
+            PGK: 'Kina',
+            PHP: 'Peso Filipino',
+            PKR: 'Rupia Pakistaní',
+            PLN: 'Zloty Polaco',
+            QAR: 'Rial Qatarí',
+            RON: 'Leu Rumano',
+            RSD: 'Dinar Serbio',
+            RUB: 'Rublo Ruso',
+            RWF: 'Franco Ruandés',
+            SAR: 'Riyal Saudí',
+            SBD: 'Dólar de las Islas Salomón',
+            SCR: 'Rupia de Seychelles',
+            SDG: 'Libra Sudanesa',
+            SEK: 'Corona Sueca',
+            SGD: 'Dólar Singapurense',
+            SYP: 'Libra Siria',
+            THB: 'Baht',
+            TJS: 'Somoni',
+            TMT: 'Manat Turcomano',
+            TND: 'Dinar Tunecino',
+            TOP: 'Paanga',
+            TRY: 'Lira Turca',
+            TWD: 'Nuevo Dólar Taiwanés',
+            TZS: 'Chelín Tanzano',
+            UAH: 'Grivna',
+            UGX: 'Chelín Ugandés',
+            UYU: 'Peso Uruguayo',
+            UZS: 'Som Uzbeco',
+            VES: 'Bolívar Soberano',
+            USD: 'Dólar Estadounidense',
+            CAD: 'Dólar Canadiense',
+            GBP: 'Libra Esterlina',
+            BTC: 'Bitcoin',
+            LTC: 'Litecoin',
+            EUR: 'Euro',
+            JPY: 'Yen Japonés',
+            CHF: 'Franco Suizo',
+            CNY: 'Yuan Chino',
+            ILS: 'Nuevo Shéquel Israelí',
+            ETH: 'Ethereum',
+            XRP: 'XRP',
+            DOGE: 'Dogecoin',
+            BHD: 'Dinar Bahreiní',
+            BIF: 'Franco Burundés',
+            BND: 'Dólar de Brunéi',
+            BRL: 'Real Brasileño',
+            BYN: 'Rublo Bielorruso',
+            CLP: 'Peso Chileno',
+            CNH: 'Yuan Chino Extraterritorial',
+            CRC: 'Colón Costarricense',
+            CUP: 'Peso Cubano',
+            CZK: 'Corona Checa',
+            DJF: 'Franco Yibutiano',
+            DKK: 'Corona Danesa',
+            DZD: 'Dinar Argelino',
+            EGP: 'Libra Egipcia',
+            ETB: 'Birr',
+            FJD: 'Dólar Fiyiano',
+            XDR: 'Derechos Especiales de Giro',
+            XPD: 'Paladio',
+            XPT: 'Platino',
+            YER: 'Rial Yemení',
+            ZAR: 'Rand Sudafricano',
+            ZMW: 'Kwacha Zambiano'
+        };
+
+        function cargarMonedas() {
+            fetch(URL_API)
+                .then(res => res.json())
+                .then(registros => {
+
+                    registrosDivisas = registros.map(r => {
+                        const dateObj = new Date(r.fecha);
+                        const year = dateObj.getFullYear();
+                        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+                        const day = String(dateObj.getDate()).padStart(2, '0');
+                        return {
+                            ...r,
+                            fechaFormato: `${year}-${month}-${day}`
+                        };
+                    });
+
+                    const codigos = [...new Set(registrosDivisas.map(r => r.codigo))].filter(m => m !== 'EUR').sort();
+                    const select = document.getElementById('moneda');
+                    select.innerHTML = '';
+                    codigos.forEach(codigo => {
+                        const option = document.createElement('option');
+                        option.value = codigo;
+                        const nombre = nombresMonedas[codigo];
+                        option.textContent = nombre ? `${codigo} - (${nombre})` : codigo;
+                        select.appendChild(option);
+                    });
+
+
+                    const fechas = registrosDivisas.map(r => r.fechaFormato).sort();
+                    if (fechas.length > 0) {
+                        const inputFecha = document.getElementById('fecha');
+                        inputFecha.min = fechas[0];
+                        inputFecha.max = fechas[fechas.length - 1];
+                        inputFecha.value = fechas[fechas.length - 1];
+                    }
+                });
+        }
+
+        function convertirDivisa() {
+            const cantidad = document.getElementById('cantidad').value;
+            const moneda = document.getElementById('moneda').value;
+            const fechaSeleccionada = document.getElementById('fecha').value;
+
+            const registro = registrosDivisas.find(r => r.codigo === moneda && r.fechaFormato === fechaSeleccionada);
+
+            if (!registro) {
+                const registrosMoneda = registrosDivisas.filter(r => r.codigo === moneda);
+                if (registrosMoneda.length > 0) {
+                    const fechasDisponibles = [...new Set(registrosMoneda.map(r => r.fechaFormato))].sort();
+                    document.getElementById('resultado').innerHTML = `<span style="color: red;">No hay cotización para esa fecha.</span><br>Fechas disponibles: <br>${fechasDisponibles.join('<br>')}`;
+                } else {
+                    document.getElementById('resultado').innerText = 'No hay datos de conversión';
+                }
+                return;
+            }
+
+            if (registro.media > 0) {
+                const total = (cantidad / registro.media).toFixed(2);
+                const fechaLocal = new Date(registro.fecha).toLocaleDateString();
+                document.getElementById('resultado').innerHTML = `${cantidad} ${moneda} = ${total} EUR<br>Fecha de cotización: ${fechaLocal}<br>APIs consultadas: ${registro.num_apis || 0}`;
+            } else {
+                document.getElementById('resultado').innerText = 'No hay datos de conversión válidos';
+            }
+        }
+
+        cargarMonedas();
+        document.getElementById('btn-convertir').addEventListener('click', convertirDivisa);
+    </script>
+</body>
+
+</html>

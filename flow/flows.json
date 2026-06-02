@@ -1,0 +1,526 @@
+[
+    {
+        "id": "396b70f3ad84e5b3",
+        "type": "tab",
+        "label": "Datos Meteorológicos",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "30bb9049bda2b03f",
+        "type": "tab",
+        "label": "Divisas",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "tab_api_endpoints",
+        "type": "tab",
+        "label": "APIs",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "d3aaab3ceecfbd79",
+        "type": "postgreSQLConfig",
+        "name": "",
+        "host": "postgres",
+        "hostFieldType": "str",
+        "port": 5432,
+        "portFieldType": "num",
+        "database": "postgres",
+        "databaseFieldType": "str",
+        "ssl": "false",
+        "sslFieldType": "bool",
+        "applicationName": "",
+        "applicationNameType": "str",
+        "max": 10,
+        "maxFieldType": "num",
+        "idle": 1000,
+        "idleFieldType": "num",
+        "connectionTimeout": 10000,
+        "connectionTimeoutFieldType": "num",
+        "user": "postgres",
+        "userFieldType": "str",
+        "password": "1234",
+        "passwordFieldType": "str"
+    },
+    {
+        "id": "edd2e231fca43304",
+        "type": "postgresql",
+        "z": "396b70f3ad84e5b3",
+        "name": "Asegurar Tabla",
+        "query": "CREATE TABLE IF NOT EXISTS clima (\n    id SERIAL PRIMARY KEY,\n    temperatura DECIMAL(5, 2),\n    fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,\n    localizacion VARCHAR(255)\n);",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 340,
+        "y": 280,
+        "wires": [
+            [
+                "6805931181281f0e"
+            ]
+        ]
+    },
+    {
+        "id": "6805931181281f0e",
+        "type": "openweathermap",
+        "z": "396b70f3ad84e5b3",
+        "name": "",
+        "wtype": "current",
+        "lon": "",
+        "lat": "",
+        "city": "Gandia",
+        "country": "Spain",
+        "language": "es",
+        "x": 560,
+        "y": 280,
+        "wires": [
+            [
+                "460865c309a535ef"
+            ]
+        ]
+    },
+    {
+        "id": "460865c309a535ef",
+        "type": "function",
+        "z": "396b70f3ad84e5b3",
+        "name": "prepare query",
+        "func": "let data = msg.payload;\n\nif (!data || data.tempc === undefined) {\n    return null;\n}\n\nconst temperatura = data.tempc;    \nconst localizacion = data.location;                 \nconst fechaHora = new Date().toISOString();\n\nmsg.params = [temperatura, fechaHora, localizacion];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 780,
+        "y": 280,
+        "wires": [
+            [
+                "1dbb8643d8472f83"
+            ]
+        ]
+    },
+    {
+        "id": "1dbb8643d8472f83",
+        "type": "postgresql",
+        "z": "396b70f3ad84e5b3",
+        "name": "Insertar Datos",
+        "query": "INSERT INTO clima (temperatura, fecha_hora, localizacion) VALUES ($1, $2, $3);",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 1000,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b9938fd3f3d79262",
+        "type": "cronplus",
+        "z": "396b70f3ad84e5b3",
+        "name": "",
+        "outputField": "payload",
+        "timeZone": "",
+        "storeName": "",
+        "commandResponseMsgOutput": "output1",
+        "defaultLocation": "",
+        "defaultLocationType": "default",
+        "outputs": 1,
+        "options": [
+            {
+                "name": "schedule1",
+                "topic": "topic1",
+                "payloadType": "default",
+                "payload": "",
+                "expressionType": "cron",
+                "expression": "0 0 0 * * * ",
+                "location": "",
+                "offset": "0",
+                "solarType": "all",
+                "solarEvents": "sunrise,sunset"
+            }
+        ],
+        "x": 140,
+        "y": 280,
+        "wires": [
+            [
+                "edd2e231fca43304"
+            ]
+        ]
+    },
+    {
+        "id": "2e3b0dadf17aa4a0",
+        "type": "cronplus",
+        "z": "30bb9049bda2b03f",
+        "name": "",
+        "outputField": "payload",
+        "timeZone": "",
+        "storeName": "",
+        "commandResponseMsgOutput": "output1",
+        "defaultLocation": "",
+        "defaultLocationType": "default",
+        "outputs": 1,
+        "options": [
+            {
+                "name": "schedule1",
+                "topic": "topic1",
+                "payloadType": "default",
+                "payload": "",
+                "expressionType": "cron",
+                "expression": "0 0 12 * * *",
+                "location": "",
+                "offset": "0",
+                "solarType": "all",
+                "solarEvents": "sunrise,sunset"
+            }
+        ],
+        "x": 180,
+        "y": 200,
+        "wires": [
+            [
+                "8ae1a2e7a44c9a73",
+                "e82e445693ee2548",
+                "92bdb7931fe210cf",
+                "b68a5882fd91e235"
+            ]
+        ]
+    },
+    {
+        "id": "8ae1a2e7a44c9a73",
+        "type": "http request",
+        "z": "30bb9049bda2b03f",
+        "name": "FRANFURTER API",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "https://api.frankfurter.dev/v2/rates?base=EUR",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 430,
+        "y": 120,
+        "wires": [
+            [
+                "7ce9ba77e5310270"
+            ]
+        ]
+    },
+    {
+        "id": "e82e445693ee2548",
+        "type": "http request",
+        "z": "30bb9049bda2b03f",
+        "name": "AWESOMEAPI",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "https://economia.awesomeapi.com.br/json/all",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 420,
+        "y": 200,
+        "wires": [
+            [
+                "2b4dabca43008d60"
+            ]
+        ]
+    },
+    {
+        "id": "92bdb7931fe210cf",
+        "type": "http request",
+        "z": "30bb9049bda2b03f",
+        "name": "NBP ABI",
+        "method": "GET",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "http://api.nbp.pl/api/exchangerates/tables/a/?format=json",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 400,
+        "y": 280,
+        "wires": [
+            [
+                "5b916655fd7c22ad"
+            ]
+        ]
+    },
+    {
+        "id": "7ce9ba77e5310270",
+        "type": "function",
+        "z": "30bb9049bda2b03f",
+        "name": "Normalizar Frankfurter",
+        "func": "let data = msg.payload;\nif (typeof data === \"string\") {\n    try { data = JSON.parse(data); } catch (e) { node.error(e.message); return null; }\n}\nif (!Array.isArray(data) || data.length === 0) { node.error(\"Respuesta Frankfurter vacía o inválida\"); return null; }\n\nconst resultado = data.map(item => ({\n    fecha_api: item.date,\n    codigo: item.quote,\n    valor: parseFloat(item.rate)\n}));\n\nconst fechas = [...new Set(data.map(item => item.date))];\nfechas.forEach(f => {\n    resultado.push({\n        fecha_api: f,\n        codigo: \"EUR\",\n        valor: 1.000000\n    });\n});\n\nmsg.payload = resultado;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 660,
+        "y": 120,
+        "wires": [
+            [
+                "90c56234ab7f9a39"
+            ]
+        ]
+    },
+    {
+        "id": "2b4dabca43008d60",
+        "type": "function",
+        "z": "30bb9049bda2b03f",
+        "name": "Normalizar AWESOMEAPI",
+        "func": "let data = msg.payload;\nif (typeof data === \"string\") {\n    try { data = JSON.parse(data); } catch (e) { node.error(e.message); return null; }\n}\nif (!data || typeof data !== \"object\") { msg.payload = []; return msg; }\n\nconst eurEntry = data[\"EUR\"];\nif (!eurEntry) { node.error(\"No se encontró EUR en la respuesta de AwesomeAPI\"); return null; }\nconst brlPorEur = parseFloat(eurEntry.bid);\n\nconst fechaApi = eurEntry.create_date ? eurEntry.create_date.split(\" \")[0] : null;\n\nmsg.payload = Object.entries(data)\n    .filter(([key]) => key !== \"USDT\")\n    .map(([key, item]) => {\n        const brlPorMoneda = parseFloat(item.bid);\n        const valorEnBaseEur = brlPorMoneda !== 0 ? parseFloat((brlPorEur / brlPorMoneda).toFixed(6)) : 0;\n        return {\n            fecha_api: fechaApi,\n            codigo: item.code,\n            valor: valorEnBaseEur\n        };\n    });\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 200,
+        "wires": [
+            [
+                "90c56234ab7f9a39"
+            ]
+        ]
+    },
+    {
+        "id": "5b916655fd7c22ad",
+        "type": "function",
+        "z": "30bb9049bda2b03f",
+        "name": "Normalizar NPB",
+        "func": "let data = msg.payload;\nif (typeof data === \"string\") {\n    try { data = JSON.parse(data); } catch (e) { node.error(e.message); return null; }\n}\nif (!Array.isArray(data) || data.length === 0) { node.error(\"Respuesta NBP inválida\"); return null; }\n\nconst tabla = data[0];\nconst fecha = tabla.effectiveDate;\nconst rates = tabla.rates;\nif (!Array.isArray(rates)) { node.error(\"No se encontró rates en NBP\"); return null; }\n\nconst euroData = rates.find(r => r.code === \"EUR\");\nif (!euroData) { node.error(\"No se encontró EUR en NBP\"); return null; }\nconst valorEuroEnPLN = parseFloat(euroData.mid);\n\nmsg.payload = rates.map(item => ({\n    fecha_api: fecha,\n    codigo: item.code,\n    valor: parseFloat((parseFloat(item.mid) / valorEuroEnPLN).toFixed(6))\n}));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 640,
+        "y": 280,
+        "wires": [
+            [
+                "90c56234ab7f9a39"
+            ]
+        ]
+    },
+    {
+        "id": "90c56234ab7f9a39",
+        "type": "join",
+        "z": "30bb9049bda2b03f",
+        "name": "",
+        "mode": "custom",
+        "build": "array",
+        "property": "payload",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": "\\n",
+        "joinerType": "str",
+        "useparts": false,
+        "accumulate": false,
+        "timeout": "5",
+        "count": "3",
+        "reduceRight": false,
+        "reduceExp": "",
+        "reduceInit": "",
+        "reduceInitType": "",
+        "reduceFixup": "",
+        "x": 910,
+        "y": 200,
+        "wires": [
+            [
+                "69d8b8db4d700ab7"
+            ]
+        ]
+    },
+    {
+        "id": "69d8b8db4d700ab7",
+        "type": "function",
+        "z": "30bb9049bda2b03f",
+        "name": "Calcular media",
+        "func": "const todasLasLecturas = msg.payload.flat();\nconst d = new Date();\nconst hoy = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');\nconst lecturasFiltradas = todasLasLecturas.filter(l => l.fecha_api === hoy);\n\nif (lecturasFiltradas.length === 0) {\n    node.warn(\"Ninguna API ha proporcionado datos para la fecha de hoy: \" + hoy);\n    return null;\n}\n\nconst agrupadoPorMoneda = {};\nlecturasFiltradas.forEach(lectura => {\n    const cod = lectura.codigo;\n    if (!agrupadoPorMoneda[cod]) {\n        agrupadoPorMoneda[cod] = { codigo: cod, valores: [] };\n    }\n    agrupadoPorMoneda[cod].valores.push(lectura.valor);\n});\n\nconst resultadoFinal = [];\nObject.keys(agrupadoPorMoneda).forEach(cod => {\n    const info = agrupadoPorMoneda[cod];\n    const numApis = info.valores.length;\n    const sumaValores = info.valores.reduce((acc, v) => acc + v, 0);\n    const media = sumaValores / numApis;\n\n    resultadoFinal.push({\n        fecha_api: hoy,\n        codigo: cod,\n        media: parseFloat(media.toFixed(6)),\n        num_apis: numApis\n    });\n});\n\nmsg.payload = resultadoFinal;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1100,
+        "y": 200,
+        "wires": [
+            [
+                "c6d9312c16f7a692"
+            ]
+        ]
+    },
+    {
+        "id": "c6d9312c16f7a692",
+        "type": "function",
+        "z": "30bb9049bda2b03f",
+        "name": "preparar query",
+        "func": "const monedasProcesadas = msg.payload;\nif (!monedasProcesadas || monedasProcesadas.length === 0) {\n    node.warn(\"No hay datos de divisas para procesar.\");\n    return null;\n}\nconst jsonString = JSON.stringify(monedasProcesadas);\nmsg.params = [jsonString];\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1340,
+        "y": 200,
+        "wires": [
+            [
+                "9b03ea3169cadd78"
+            ]
+        ]
+    },
+    {
+        "id": "9b03ea3169cadd78",
+        "type": "postgresql",
+        "z": "30bb9049bda2b03f",
+        "name": "Insertar Divisas",
+        "query": "INSERT INTO divisas (fecha, codigo, media, num_apis)\nSELECT fecha_api::DATE, codigo, media, num_apis\nFROM json_to_recordset($1::json) AS x(\n    fecha_api TEXT, \n    codigo VARCHAR(10), \n    media NUMERIC(20,6), \n    num_apis SMALLINT\n)\nON CONFLICT (fecha, codigo) \nDO UPDATE SET \n    media = EXCLUDED.media,\n    num_apis = EXCLUDED.num_apis;",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 1610,
+        "y": 200,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "b68a5882fd91e235",
+        "type": "postgresql",
+        "z": "30bb9049bda2b03f",
+        "name": "Asegurar Tabla Divisas",
+        "query": "CREATE TABLE IF NOT EXISTS divisas (\n    id SERIAL PRIMARY KEY,\n    fecha DATE NOT NULL,\n    codigo VARCHAR(10) NOT NULL,\n    media NUMERIC(20,6),\n    num_apis SMALLINT,\n    CONSTRAINT unique_fecha_codigo UNIQUE (fecha, codigo)\n);",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 440,
+        "y": 360,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "api_http_in",
+        "type": "http in",
+        "z": "tab_api_endpoints",
+        "name": "GET /api/clima",
+        "url": "/api/clima",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 100,
+        "wires": [
+            [
+                "api_postgres"
+            ]
+        ]
+    },
+    {
+        "id": "api_postgres",
+        "type": "postgresql",
+        "z": "tab_api_endpoints",
+        "name": "PostgreSQL Read",
+        "query": "SELECT id, temperatura, fecha_hora, localizacion FROM clima ORDER BY fecha_hora DESC LIMIT 20;",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 450,
+        "y": 100,
+        "wires": [
+            [
+                "api_http_response"
+            ]
+        ]
+    },
+    {
+        "id": "api_http_response",
+        "type": "http response",
+        "z": "tab_api_endpoints",
+        "name": "Send JSON Data",
+        "statusCode": "200",
+        "headers": {
+            "content-type": "application/json",
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 750,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "api_http_divisas_in",
+        "type": "http in",
+        "z": "tab_api_endpoints",
+        "name": "GET /api/divisas",
+        "url": "/api/divisas",
+        "method": "get",
+        "upload": false,
+        "skipBodyParsing": false,
+        "swaggerDoc": "",
+        "x": 150,
+        "y": 200,
+        "wires": [
+            [
+                "api_divisas_postgres"
+            ]
+        ]
+    },
+    {
+        "id": "api_divisas_postgres",
+        "type": "postgresql",
+        "z": "tab_api_endpoints",
+        "name": "PostgreSQL Read Divisas",
+        "query": "SELECT id, fecha, codigo, media, num_apis FROM divisas ORDER BY fecha DESC;",
+        "postgreSQLConfig": "d3aaab3ceecfbd79",
+        "split": false,
+        "rowsPerMsg": 1,
+        "outputs": 1,
+        "x": 450,
+        "y": 200,
+        "wires": [
+            [
+                "api_http_divisas_response"
+            ]
+        ]
+    },
+    {
+        "id": "api_http_divisas_response",
+        "type": "http response",
+        "z": "tab_api_endpoints",
+        "name": "Send JSON Divisas",
+        "statusCode": "200",
+        "headers": {
+            "content-type": "application/json",
+            "Access-Control-Allow-Origin": "*"
+        },
+        "x": 750,
+        "y": 200,
+        "wires": []
+    }
+]
